@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#050807">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>IDLE DEATH GAMBLE · 21</title>
+<style>
+:root{--g:#39ff88;--g2:#0f5;--p:#ff3fa4;--y:#ffe14a;--bg:#050807;--dim:#1a2a22}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--g);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow:hidden}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);z-index:50}
+#wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);gap:14px}
+h1{font-size:15px;letter-spacing:.35em;margin:0;text-shadow:0 0 8px var(--g);text-align:center}
+h1 small{display:block;font-size:10px;letter-spacing:.2em;opacity:.6;margin-top:6px}
+#machine{border:2px solid var(--g);border-radius:14px;padding:16px;box-shadow:0 0 24px rgba(57,255,136,.25),inset 0 0 30px rgba(57,255,136,.08);width:min(92vw,380px);position:relative}
+#reels{display:flex;gap:8px;justify-content:center}
+.reel{width:30%;aspect-ratio:3/4;border:1px solid var(--g);border-radius:8px;overflow:hidden;position:relative;background:#020403}
+.strip{position:absolute;left:0;right:0;top:0;will-change:transform}
+.cell{height:var(--h);display:flex;align-items:center;justify-content:center;font-size:calc(var(--h)*.5)}
+.reel:after{content:"";position:absolute;inset:0;background:linear-gradient(#020403,transparent 25%,transparent 75%,#020403);pointer-events:none}
+#status{margin-top:12px;text-align:center;min-height:2.6em;font-size:13px;line-height:1.3}
+#meter{display:flex;justify-content:space-between;font-size:11px;opacity:.75;margin-top:6px}
+#lever{margin-top:4px;width:min(92vw,380px);padding:16px;font:inherit;font-size:17px;letter-spacing:.3em;color:var(--bg);background:var(--g);border:none;border-radius:12px;box-shadow:0 0 18px var(--g);cursor:pointer}
+#lever:active{transform:scale(.97)}
+#lever:disabled{opacity:.35;box-shadow:none}
+.reach #machine{border-color:var(--y);box-shadow:0 0 30px var(--y)}
+.reach #status{color:var(--y)}
+.flash{animation:fl .12s 8 alternate}
+@keyframes fl{from{background:var(--bg)}to{background:#fff}}
+#jp{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:40;background:radial-gradient(circle,#06341c,#020403 70%);padding:24px;text-align:center}
+#jp.on{display:flex}
+#jp .big{font-size:clamp(40px,13vw,72px);font-weight:900;color:var(--y);text-shadow:0 0 18px var(--y),0 0 40px var(--p);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+#timer{font-size:28px;color:var(--g);text-shadow:0 0 10px var(--g)}
+#tlabel{font-size:11px;opacity:.7;letter-spacing:.2em}
+#msg{min-height:6em;max-width:420px;font-size:15px;line-height:1.5;color:#e8fff2;white-space:pre-line}
+#again{font:inherit;color:var(--g);background:none;border:1px solid var(--g);padding:10px 18px;border-radius:10px;display:none}
+#log{font-size:10px;opacity:.45;max-width:380px;text-align:center}
+.conf{position:fixed;top:-20px;font-size:22px;z-index:45;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>領域展開 · 坐殺博徒<small>IDLE DEATH GAMBLE · для Артура · 21</small></h1>
+  <div id="machine">
+    <div id="reels"><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div></div>
+    <div id="status">тягни важіль, Хакарі вірить у тебе</div>
+    <div id="meter"><span id="spins">спін 0</span><span id="odds">шанс 1/239</span></div>
+  </div>
+  <button id="lever">PULL</button>
+  <div id="log"></div>
+</div>
+<div id="jp">
+  <div class="big">JACKPOT</div>
+  <div id="tlabel">НЕСКІНЧЕННА ПРОКЛЯТА ЕНЕРГІЯ</div>
+  <div id="timer">4:11</div>
+  <div id="msg"></div>
+  <button id="again">ще раз крутити</button>
+</div>
+<script>
+// ---- symbols: його улюблене ----
+const SYM=[
+ {e:"7️⃣",n:"сімка"},{e:"🎹",n:"синтезатор"},{e:"☕",n:"Earl Grey"},{e:"🥔",n:"чіпси з оцтом"},
+ {e:"💍",n:"кільце Юти"},{e:"🚌",n:"лобове вікно автобуса"},{e:"🎤",n:"реп"},{e:"🗡️",n:"Готика"},{e:"🎲",n:"Хакарі"}
+];
+const BIRTH=21;               // гарантований джекпот на 21-му спіні
+const STRIP=24;               // клітинок у стрічці
+let spins=0,busy=false,ctx=null,reach=0;
+const $=s=>document.querySelector(s);
+const reels=[...document.querySelectorAll('.reel')];
+function cellH(){return reels[0].clientHeight/1.5}
+function build(){
+  const h=cellH();document.documentElement.style.setProperty('--h',h+'px');
+  reels.forEach((r,i)=>{const s=r.querySelector('.strip');s.innerHTML='';
+    for(let k=0;k<STRIP;k++){const c=document.createElement('div');c.className='cell';c.textContent=SYM[(k*(i+2)+i)%SYM.length].e;s.appendChild(c)}
+    s.style.transition='none';s.style.transform=`translateY(${-h*(STRIP-2)+h*.25}px)`;s.dataset.pos=STRIP-2;});
+}
+// ---- audio (WebAudio synth, нічого не вантажимо) ----
+function ac(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
+function tone(f,t,d,type='square',v=.06){const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,c.currentTime+t);g.gain.linearRampToValueAtTime(v,c.currentTime+t+.01);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t+d);
+  o.connect(g).connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+d+.05)}
+const N=n=>440*Math.pow(2,(n-69)/12);
+function tick(){tone(1200+Math.random()*400,0,.03,'square',.02)}
+function stopSnd(i){tone(N(72+i*4),0,.12,'triangle',.08)}
+function reachSnd(){[0,.12,.24,.36].forEach((t,k)=>tone(N(76+k*2),t,.2,'sawtooth',.05))}
+function loseSnd(){tone(N(52),0,.25,'triangle',.06);tone(N(47),.2,.4,'triangle',.06)}
+// Happy Birthday на синті
+function birthdaySong(start=0){
+  const m=[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2],
+           [67,.75],[67,.25],[79,1],[76,1],[72,1],[71,1],[69,2],[77,.75],[77,.25],[76,1],[72,1],[74,1],[72,3]];
+  const b=.32;let t=start;m.forEach(([n,d])=>{tone(N(n),t,d*b*1.1,'square',.05);tone(N(n-12),t,d*b*1.1,'triangle',.05);t+=d*b});return t}
+function fanfare(){const seq=[72,76,79,84,79,84,88];seq.forEach((n,i)=>tone(N(n),i*.09,.25,'sawtooth',.05));return .9}
+// ---- spin ----
+function chance(){ // Хакарі: 1/239 базово, з кожним спіном трохи краще
+  return Math.min(1,1/239+spins*0.004+reach*0.008)}
+function pick(){
+  spins++;
+  if(spins>=BIRTH) return 'jackpot';
+  if(Math.random()<chance()) return 'jackpot';
+  return Math.random()<.35?'reach':'lose';
+}
+function target(kind){
+  const r=()=>Math.floor(Math.random()*SYM.length);
+  if(kind==='jackpot'){return [0,0,0]}            // 7 7 7
+  if(kind==='reach'){const a=r();let c;do{c=r()}while(c===a);return [a,a,c]}
+  let a=r(),b,c;do{b=r()}while(b===a);do{c=r()}while(c===a&&c===b);return [a,b,c]}
+function spinReel(i,symIdx,dur){
+  return new Promise(res=>{const r=reels[i],s=r.querySelector('.strip'),h=cellH();
+    // перебудувати стрічку: рандом + цільовий символ у позиції 1
+    s.style.transition='none';s.innerHTML='';
+    for(let k=0;k<STRIP;k++){const c=document.createElement('div');c.className='cell';
+      c.textContent=(k===1?SYM[symIdx]:SYM[Math.floor(Math.random()*SYM.length)]).e;s.appendChild(c)}
+    s.style.transform=`translateY(${-h*(STRIP-2)+h*.25}px)`;s.offsetHeight;
+    s.style.transition=`transform ${dur}ms cubic-bezier(.15,.7,.2,1)`;
+    s.style.transform=`translateY(${-h*1+h*.25}px)`;
+    let tk=setInterval(tick,70);setTimeout(()=>{clearInterval(tk);stopSnd(i);res()},dur)})}
+const LOSE=["мимо. Хакарі б не здався","ще чуть-чуть","ну ні, наступний точно","казино завжди виграє... поки що","майже, тусік","ставки ростуть"];
+const REACH=["РІЧ! два однакових...","РІЧ!! серце калатає","ЗЕЛЕНІ ДВЕРІ. РІЧ"];
+async function spin(){
+  if(busy)return;busy=true;ac();$('#lever').disabled=true;document.body.classList.remove('reach');
+  const kind=pick(),t=target(kind);
+  $('#spins').textContent='спін '+spins;$('#status').textContent='...';
+  await Promise.all([spinReel(0,t[0],900),spinReel(1,t[1],1300)]);
+  if(kind!=='lose'){document.body.classList.add('reach');$('#status').textContent=REACH[Math.floor(Math.random()*REACH.length)];reachSnd();}
+  await spinReel(2,t[2],kind==='lose'?700:2600);
+  if(kind==='jackpot'){return jackpot()}
+  document.body.classList.remove('reach');
+  if(kind==='reach'){reach++;$('#status').textContent='ех, не зійшлось. але удача ближче'} else {$('#status').textContent=LOSE[Math.floor(Math.random()*LOSE.length)];loseSnd()}
+  $('#odds').textContent='шанс 1/'+Math.max(1,Math.round(1/chance()));
+  busy=false;$('#lever').disabled=false;
+}
+// ---- jackpot ----
+const MSG=[
+ "Артур, з днем народження 🎉",
+ "21 - це вже не просто число,\nце твій джекпот",
+ "щоб тобі завжди так щастило,\nяк Хакарі в його домені",
+ "щоб синтезатор слухався пальців\nі Wet Hands виходила з першого разу",
+ "щоб автобуси приїжджали вчасно\nі лобове вікно завжди було вільне",
+ "щоб чіпси з оцтом ніколи не закінчувались",
+ "і щоб у тебе було багато сил\nна все, що ти задумав",
+ "я дуже рада, що ти в мене є",
+ "- твоя Дося"
+];
+let jpTimer=null;
+function confetti(){const em=["🎉","7️⃣","💚","✨","🎲","🎂"];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='conf';
+  d.textContent=em[i%em.length];d.style.left=Math.random()*100+'vw';d.style.animationDuration=(2+Math.random()*3)+'s';d.style.animationDelay=Math.random()*1.5+'s';
+  document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}}
+function jackpot(){
+  document.body.classList.add('flash');setTimeout(()=>document.body.classList.remove('flash'),1100);
+  const f=fanfare();birthdaySong(f+.2);
+  setTimeout(()=>{$('#jp').classList.add('on');confetti();
+    let left=251,mi=0;$('#msg').textContent='';$('#again').style.display='none';
+    const show=()=>{if(mi<MSG.length){$('#msg').textContent=MSG[mi++]}};show();
+    clearInterval(jpTimer);jpTimer=setInterval(()=>{left--;
+      $('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+      if(left%4===0)show();
+      if(mi>=MSG.length)$('#again').style.display='inline-block';
+      if(left%30===0)confetti();
+      if(left<=0){clearInterval(jpTimer);$('#timer').textContent='0:00'}},1000);
+    localStorage.setItem('hakari21_jp',(+localStorage.getItem('hakari21_jp')||0)+1);
+  },1000);
+}
+$('#again').onclick=()=>{clearInterval(jpTimer);$('#jp').classList.remove('on');spins=0;reach=0;busy=false;$('#lever').disabled=false;
+  $('#spins').textContent='спін 0';$('#odds').textContent='шанс 1/239';$('#status').textContent='ще раз? домен відкритий';document.body.classList.remove('reach')};
+$('#lever').onclick=spin;
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();spin()}});
+addEventListener('resize',build);build();
+const jps=+localStorage.getItem('hakari21_jp')||0;if(jps)$('#log').textContent='джекпотів вибито: '+jps;
+</script>
+</body>
+</html>
