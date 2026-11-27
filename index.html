@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#050807">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hakari 21">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>IDLE DEATH GAMBLE · 21</title>
 <style>
 :root{--g:#39ff88;--g2:#0f5;--p:#ff3fa4;--y:#ffe14a;--bg:#050807;--dim:#1a2a22}
@@ -41,6 +45,22 @@ h1 small{display:block;font-size:10px;letter-spacing:.2em;opacity:.6;margin-top:
 #log{font-size:10px;opacity:.45;max-width:380px;text-align:center}
 .conf{position:fixed;top:-20px;font-size:22px;z-index:45;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#jpbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#synthBtn{font:inherit;color:var(--bg);background:var(--y);border:none;padding:10px 18px;border-radius:10px;display:none;box-shadow:0 0 14px var(--y)}
+#hap{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}
+#syn{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:60;background:#020403;padding:calc(env(safe-area-inset-top) + 16px) 8px calc(env(safe-area-inset-bottom) + 16px)}
+#syn.on{display:flex}
+#syn h2{margin:0;font-size:13px;letter-spacing:.3em;text-shadow:0 0 8px var(--g);text-align:center}
+#syn h2 small{display:block;font-size:10px;opacity:.6;letter-spacing:.15em;margin-top:6px}
+#kb{position:relative;width:min(96vw,460px);height:min(46vh,240px);display:flex;touch-action:none;user-select:none;-webkit-user-select:none}
+.wk{flex:1;border:1px solid var(--g);border-radius:0 0 8px 8px;background:#06130c;margin:0 1px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:10px;opacity:.9}
+.bk{position:absolute;top:0;width:calc(100%/9*.6);height:60%;background:#020403;border:1px solid var(--p);border-radius:0 0 6px 6px;z-index:2}
+.wk.on{background:var(--g);color:var(--bg);box-shadow:0 0 18px var(--g)}
+.bk.on{background:var(--p);box-shadow:0 0 18px var(--p)}
+#synctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#synctl button{font:inherit;font-size:12px;color:var(--g);background:none;border:1px solid var(--g);padding:9px 12px;border-radius:10px}
+#synctl button.act{background:var(--g);color:var(--bg)}
+#synnote{font-size:11px;opacity:.55;text-align:center;max-width:380px;min-height:1.4em}
 </style>
 </head>
 <body>
@@ -59,8 +79,20 @@ h1 small{display:block;font-size:10px;letter-spacing:.2em;opacity:.6;margin-top:
   <div id="tlabel">НЕСКІНЧЕННА ПРОКЛЯТА ЕНЕРГІЯ</div>
   <div id="timer">4:11</div>
   <div id="msg"></div>
-  <button id="again">ще раз крутити</button>
+  <div id="jpbtns"><button id="synthBtn">🎹 синт</button><button id="again">ще раз крутити</button></div>
 </div>
+<div id="syn">
+  <h2>DOMAIN SYNTH<small>грай пальцями або натисни демо</small></h2>
+  <div id="kb"></div>
+  <div id="synctl">
+    <button id="dMoon">Місячна соната</button>
+    <button id="dHb">Happy Birthday</button>
+    <button id="wave">хвиля: square</button>
+    <button id="synBack">назад</button>
+  </div>
+  <div id="synnote"></div>
+</div>
+<label id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <script>
 // ---- symbols: його улюблене ----
 const SYM=[
@@ -150,16 +182,16 @@ let jpTimer=null;
 function confetti(){const em=["🎉","7️⃣","💚","✨","🎲","🎂"];for(let i=0;i<40;i++){const d=document.createElement('div');d.className='conf';
   d.textContent=em[i%em.length];d.style.left=Math.random()*100+'vw';d.style.animationDuration=(2+Math.random()*3)+'s';d.style.animationDelay=Math.random()*1.5+'s';
   document.body.appendChild(d);setTimeout(()=>d.remove(),6000)}}
-function jackpot(){
+function jackpot(){haptic([30,40,30,40,80]);
   document.body.classList.add('flash');setTimeout(()=>document.body.classList.remove('flash'),1100);
   const f=fanfare();birthdaySong(f+.2);
   setTimeout(()=>{$('#jp').classList.add('on');confetti();
-    let left=251,mi=0;$('#msg').textContent='';$('#again').style.display='none';
+    let left=251,mi=0;$('#msg').textContent='';$('#again').style.display='none';$('#synthBtn').style.display='none';
     const show=()=>{if(mi<MSG.length){$('#msg').textContent=MSG[mi++]}};show();
     clearInterval(jpTimer);jpTimer=setInterval(()=>{left--;
       $('#timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
       if(left%4===0)show();
-      if(mi>=MSG.length)$('#again').style.display='inline-block';
+      if(mi>=MSG.length){$("#again").style.display="inline-block";$("#synthBtn").style.display="inline-block"}
       if(left%30===0)confetti();
       if(left<=0){clearInterval(jpTimer);$('#timer').textContent='0:00'}},1000);
     localStorage.setItem('hakari21_jp',(+localStorage.getItem('hakari21_jp')||0)+1);
@@ -167,8 +199,45 @@ function jackpot(){
 }
 $('#again').onclick=()=>{clearInterval(jpTimer);$('#jp').classList.remove('on');spins=0;reach=0;busy=false;$('#lever').disabled=false;
   $('#spins').textContent='спін 0';$('#odds').textContent='шанс 1/239';$('#status').textContent='ще раз? домен відкритий';document.body.classList.remove('reach')};
-$('#lever').onclick=spin;
-addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();spin()}});
+// ---- haptic: Android vibrate, iPhone (Safari 18+) через прихований switch ----
+function haptic(p=15){try{if(navigator.vibrate){navigator.vibrate(p);return}$('#hap').click()}catch(e){}}
+// ---- DOMAIN SYNTH ----
+const KEYS=[ // G3..A4: 9 білих + чорні
+ {m:55,n:'G'},{m:56,b:1},{m:57,n:'A'},{m:58,b:1},{m:59,n:'B'},{m:60,n:'C'},{m:61,b:1},{m:62,n:'D'},{m:63,b:1},
+ {m:64,n:'E'},{m:65,n:'F'},{m:66,b:1},{m:67,n:'G'},{m:68,b:1},{m:69,n:'A'}];
+let wave='square',demoT=[],keyEl={};
+function buildKb(){const kb=$('#kb');kb.innerHTML='';let wi=0;
+  KEYS.forEach(k=>{const d=document.createElement('div');d.dataset.m=k.m;
+    if(k.b){d.className='bk';d.style.left=`calc(100%/9*${wi} - 100%/9*.3)`}else{d.className='wk';d.textContent=k.n;wi++}
+    kb.appendChild(d);keyEl[k.m]=d});}
+function note(m,d=.5,v=.07,t=0){tone(N(m),t,d,wave,v);tone(N(m+12),t,d*.8,'sine',v*.25)}
+function lit(m,ms=180){const e=keyEl[m];if(!e)return;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),ms)}
+const touching=new Map();
+function keyAt(x,y){const e=document.elementFromPoint(x,y);return e&&e.dataset&&e.dataset.m?+e.dataset.m:null}
+function press(id,x,y){const m=keyAt(x,y);if(m==null||touching.get(id)===m)return;touching.set(id,m);ac();note(m,.6);keyEl[m].classList.add('on');haptic(8)}
+function release(id){const m=touching.get(id);if(m!=null&&keyEl[m])keyEl[m].classList.remove('on');touching.delete(id)}
+$('#kb').addEventListener('pointerdown',e=>{e.preventDefault();press(e.pointerId,e.clientX,e.clientY)});
+$('#kb').addEventListener('pointermove',e=>{if(touching.has(e.pointerId)){const m=keyAt(e.clientX,e.clientY);if(m!==touching.get(e.pointerId)){release(e.pointerId);press(e.pointerId,e.clientX,e.clientY)}}});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('#kb').addEventListener(t,e=>release(e.pointerId)));
+function stopDemo(){demoT.forEach(clearTimeout);demoT=[];document.querySelectorAll('#synctl button').forEach(b=>b.classList.remove('act'))}
+function playSeq(seq,btn,label){ // seq: [[midi[],beats,bass?]]
+  stopDemo();ac();btn.classList.add('act');$('#synnote').textContent=label;let t=0;const b=.36;
+  seq.forEach(([ns,d,bass])=>{const at=t;demoT.push(setTimeout(()=>{ns.forEach(m=>{note(m,d*b*1.6,.06);lit(m,d*b*900)});if(bass)bass.forEach(m=>tone(N(m),0,b*12,'triangle',.06))},at*1000));t+=d*b});
+  demoT.push(setTimeout(()=>{btn.classList.remove('act');$('#synnote').textContent='тепер ти'},t*1000+400))}
+function moonlight(){ // Бетховен, соната №14, перші такти (тріолі)
+  const tri=(a,c,e,n,bass)=>{const r=[];for(let i=0;i<n;i++){r.push([[a],1/3,i===0?bass:null],[[c],1/3],[[e],1/3])}return r};
+  const s=[...tri(56,61,64,4,[37,49]),...tri(56,61,64,4,[35,47]),...tri(57,61,64,2,[33,45]),...tri(57,62,66,2,null),
+           ...tri(56,60,66,1,[32,44]),...tri(56,61,64,1,null),...tri(56,61,63,2,null),...tri(55,61,64,1,[37,49]),...tri(56,61,64,3,null)];
+  s.push([[56,61,64],2,[37,49]]);
+  playSeq(s.map(([n,d,b])=>[n,d*2,b]),$('#dMoon'),'Місячна соната · Бетховен');}
+function hbDemo(){const m=[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]];
+  playSeq(m.map(([n,d])=>[[n-5],d]),$('#dHb'),'з днем народження, Артур')}
+$('#dMoon').onclick=moonlight;$('#dHb').onclick=hbDemo;
+$('#wave').onclick=()=>{const w=['square','triangle','sawtooth','sine'];wave=w[(w.indexOf(wave)+1)%w.length];$('#wave').textContent='хвиля: '+wave};
+$('#synthBtn').onclick=()=>{ac();buildKb();$('#syn').classList.add('on');$('#synnote').textContent='Хакарі теж колись вчився'};
+$('#synBack').onclick=()=>{stopDemo();$('#syn').classList.remove('on')};
+$('#lever').onclick=()=>{haptic(12);spin()};
+addEventListener("keydown",e=>{if($("#syn").classList.contains("on")||$("#jp").classList.contains("on"))return;if(e.code==='Space'||e.code==='Enter'){e.preventDefault();spin()}});
 addEventListener('resize',build);build();
 const jps=+localStorage.getItem('hakari21_jp')||0;if(jps)$('#log').textContent='джекпотів вибито: '+jps;
 </script>
